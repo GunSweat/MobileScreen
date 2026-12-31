@@ -39,15 +39,38 @@ if not, type the address shown in the PC window. Then tap one of:
 Without Wi-Fi you can use a USB cable with USB debugging: run
 `adb reverse tcp:47600 tcp:47600` and use the address `127.0.0.1`.
 
+## Options
+**Picture** (on either side, applied while running): resolution from 960 to
+2560 px, quality, and 15, 30 or 60 frames a second.
+
+**Phone:** pause and resume; **floating controls** (a bubble over other apps that
+shows the screen is being shared, with pause, quality and stop). While viewing
+the PC, tap for pause, quality presets, fill or fit, rotate and save picture;
+pinch to zoom, double tap to reset.
+
+**PC:** pause, disconnect, rotate the phone picture, save it to your Pictures
+folder, full screen (F11 or double click, Esc to leave), keep on top.
+
 ## Safety
-Every connection needs your **Accept** on the PC. The picture is **not
-encrypted**, so use it only on networks you trust. There is no sound and no
-remote control.
+Every connection needs your **Accept** on the PC. Paused means a black picture is
+sent instead of the screen, and the phone cannot undo a pause set on the PC. The
+picture is **not encrypted**, so use it only on networks you trust. There is no
+sound and no remote control.
+
+## Updating from 0.1
+Update both the phone and the PC app: 1.0 uses a new protocol.
 
 ## Build
+The connection code is shared with MobileMic and lives in
+[PMB](https://github.com/GunSweat/PMB-PcMobileBridge), a submodule here:
+
+```sh
+git clone --recursive https://github.com/GunSweat/MobileScreen.git
+```
+
 - Desktop: `cd app && cargo build --release`
 - APK: `cd apk && ./gradlew assembleDebug`
 
 To test a Linux debug build without sharing a real screen, set
-`MOBILESCREEN_TEST_SOURCE=1`. `MOBILESCREEN_ACCEPT=1` accepts every phone and
-works in debug builds only.
+`MOBILESCREEN_TEST_SOURCE=1`. `PMB_ACCEPT=1` accepts every phone and works in
+debug builds only.

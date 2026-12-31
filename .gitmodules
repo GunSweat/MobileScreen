@@ -1,0 +1,3 @@
+[submodule "pmb"]
+	path = pmb
+	url = https://github.com/GunSweat/PMB-PcMobileBridge.git

@@ -7,49 +7,41 @@ import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
+import dev.pmb.Discovery
+import dev.pmb.Overlay
+import dev.pmb.Ui
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+    private lateinit var settings: Settings
+    private lateinit var page: Ui.Page
     private lateinit var address: EditText
     private lateinit var viewButton: Button
     private lateinit var shareButton: Button
+    private lateinit var pauseButton: Button
+    private lateinit var sideChoice: Spinner
+    private lateinit var rateChoice: Spinner
+    private lateinit var overlaySwitch: Switch
     private lateinit var status: TextView
     private var found = ""
+    private var wantsOverlay = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        address = EditText(this).apply {
-            hint = "PC address, for example 192.168.1.20"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setText(getPreferences(MODE_PRIVATE).getString("address", ""))
-        }
-        val findButton = Button(this).apply {
-            text = "Find my PC"
-            setOnClickListener { findPc() }
-        }
-        viewButton = Button(this).apply {
-            text = "See PC screen here"
-            setOnClickListener { host()?.let { startActivity(viewIntent(it)) } }
-        }
-        shareButton = Button(this).apply { setOnClickListener { toggleShare() } }
-        status = TextView(this).apply { textSize = 18f }
-        val padding = (24 * resources.displayMetrics.density).toInt()
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padding, padding, padding, padding)
-            listOf<View>(address, findButton, viewButton, shareButton, status).forEach { addView(it) }
-        }
-        // The outer view takes the system bar insets, the inner one keeps its padding.
-        setContentView(LinearLayout(this).apply {
-            fitsSystemWindows = true
-            addView(content, LinearLayout.LayoutParams(-1, -2))
-        })
+        settings = Settings(this)
+        page = Ui.Page(this, "MobileScreen")
+        connectionCard()
+        pictureCard()
+        appCard()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -58,10 +50,93 @@ class MainActivity : Activity() {
         if (address.text.isEmpty()) findPc()
     }
 
+    private fun connectionCard() {
+        val card = Ui.card(page.content, "Your PC")
+        Ui.hint(card, "Its address is shown in the PC window.")
+        address = EditText(this).apply {
+            hint = "192.168.1.20"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setTextColor(Ui.TEXT)
+            setHintTextColor(Ui.MUTED)
+            setText(settings.host)
+            addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(text: Editable) {
+                    settings.host = text.toString().trim()
+                }
+
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            })
+        }
+        Ui.add(card, address, 0)
+        Ui.button(card, "Find my PC") { findPc() }
+        viewButton = Ui.button(card, "See PC screen here", primary = true) {
+            host()?.let { startActivity(Intent(this, ViewActivity::class.java).putExtra(ViewActivity.EXTRA_HOST, it)) }
+        }
+        shareButton = Ui.button(card, "Share this screen to PC", primary = true) { toggleShare() }
+        pauseButton = Ui.button(card, "Pause") { ShareService.setPause(!ShareService.paused) }
+        status = Ui.hint(card, "")
+    }
+
+    private fun pictureCard() {
+        val card = Ui.card(page.content, "Picture")
+        sideChoice = Ui.choice(
+            card, "Resolution (longer side)", Settings.SIDES.map { "$it px" },
+            Settings.SIDES.indexOf(settings.side),
+        ) {
+            settings.side = Settings.SIDES[it]
+            ShareService.refresh()
+        }
+        rateChoice = Ui.choice(
+            card, "Frame rate", Settings.RATES.map { "$it per second" }, Settings.RATES.indexOf(settings.fps),
+        ) {
+            settings.fps = Settings.RATES[it]
+            ShareService.refresh()
+        }
+        Ui.slider(card, 20..95, settings.quality, { "Quality: $it" }) {
+            settings.quality = it
+            ShareService.refresh()
+        }
+        Ui.hint(card, "Lower values are smoother on slow Wi-Fi.")
+    }
+
+    private fun appCard() {
+        val card = Ui.card(page.content, "App")
+        overlaySwitch = Ui.toggle(card, "Floating controls", settings.overlay && Overlay.allowed(this)) {
+            setOverlay(it)
+        }
+        Ui.hint(
+            card,
+            "A bubble shows that your screen is being shared, with pause and stop. The PC sees it too.",
+        )
+    }
+
+    private fun setOverlay(on: Boolean) {
+        if (on && !Overlay.allowed(this)) {
+            wantsOverlay = true
+            startActivity(Overlay.permissionIntent(this))
+            return
+        }
+        settings.overlay = on
+        ShareService.refresh()
+    }
+
+    // Lint takes refresh() for a capture-thread call because the service also
+    // creates the listener that runs there; it is main thread code.
+    @android.annotation.SuppressLint("ThreadConstraint")
     override fun onResume() {
         super.onResume()
+        // Back from the permission page.
+        if (wantsOverlay) {
+            wantsOverlay = false
+            settings.overlay = Overlay.allowed(this)
+        }
+        overlaySwitch.isChecked = settings.overlay && Overlay.allowed(this)
+        // The viewer, the overlay or the PC may have changed these.
+        sideChoice.setSelection(Settings.SIDES.indexOf(settings.side).coerceAtLeast(0))
+        rateChoice.setSelection(Settings.RATES.indexOf(settings.fps).coerceAtLeast(0))
         ShareService.listener = ::render
-        render()
+        ShareService.refresh()
     }
 
     override fun onPause() {
@@ -69,32 +144,28 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    private fun viewIntent(host: String) =
-        Intent(this, ViewActivity::class.java).putExtra(ViewActivity.EXTRA_HOST, host)
-
     private fun host(): String? {
-        val host = address.text.toString().trim()
-        if (host.isEmpty()) {
+        if (settings.host.isEmpty()) {
             status.text = "Enter the PC address, or tap Find my PC."
             return null
         }
-        getPreferences(MODE_PRIVATE).edit().putString("address", host).apply()
-        return host
+        return settings.host
     }
 
     private fun findPc() {
         found = "Looking for your PC…"
-        if (::status.isInitialized) status.text = found
+        status.text = found
         thread {
-            val pc = Protocol.discover()
+            val pcs = Discovery.find(ShareService.APP, ShareService.PORT)
             runOnUiThread {
-                if (pc == null) {
+                val first = pcs.firstOrNull()
+                if (first == null) {
                     found = "No PC found. Type its address (shown in the PC window)."
                 } else {
-                    address.setText(pc.first)
-                    found = "Found ${pc.second}"
+                    address.setText(first.address)
+                    found = "Found ${pcs.joinToString { "${it.name} (${it.address})" }}"
                 }
-                status.text = found
+                if (!ShareService.running) status.text = found
             }
         }
     }
@@ -121,8 +192,17 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        shareButton.text = if (ShareService.running) "Stop sharing" else "Share this screen to PC"
-        viewButton.isEnabled = !ShareService.running
+        val running = ShareService.running
+        shareButton.text = if (running) "Stop sharing" else "Share this screen to PC"
+        viewButton.isEnabled = !running
+        pauseButton.visibility = if (ShareService.connected) View.VISIBLE else View.GONE
+        pauseButton.text = if (ShareService.paused) "Resume" else "Pause"
+        when {
+            !running -> page.state("Offline", Ui.MUTED)
+            !ShareService.connected -> page.state("Connecting", Ui.WARN)
+            ShareService.paused -> page.state("Paused", Ui.WARN)
+            else -> page.state("Sharing", Ui.BAD)
+        }
         status.text = ShareService.message.ifEmpty { found }
     }
 }
