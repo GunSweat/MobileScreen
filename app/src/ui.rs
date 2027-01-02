@@ -254,6 +254,7 @@ impl Window {
                 };
                 ui::card(ui, |ui| {
                     ui::title(ui, &format!("{} {wish}", request.name));
+                    ui::code(ui, &request.code);
                     ui.horizontal(|ui| {
                         if ui::primary(ui, "Accept") {
                             request.answer(true);
@@ -323,6 +324,10 @@ impl Window {
                     self.apply_on_top(ui.ctx());
                 }
             });
+
+            if status.session.is_none() && status.request.is_none() {
+                ui::phones(ui, &self.host);
+            }
         });
     }
 }

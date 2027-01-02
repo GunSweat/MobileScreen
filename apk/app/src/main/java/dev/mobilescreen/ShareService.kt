@@ -26,6 +26,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.WindowManager
 import dev.pmb.Link
+import dev.pmb.PhoneTrust
 import dev.pmb.Overlay
 import dev.pmb.Slot
 import dev.pmb.Ui
@@ -137,7 +138,7 @@ class ShareService : Service() {
     private fun send(current: Socket, host: String) {
         var error = "Disconnected"
         try {
-            val link = Link.tcp(current, host, PORT, APP, SHARE_PHONE, 10_000)
+            val link = Link.tcp(current, host, PORT, APP, SHARE_PHONE, 10_000, PhoneTrust(this))
             main.post {
                 if (socket === current) {
                     this.link = link

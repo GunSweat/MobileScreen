@@ -52,10 +52,16 @@ pinch to zoom, double tap to reset.
 folder, full screen (F11 or double click, Esc to leave), keep on top.
 
 ## Safety
-Every connection needs your **Accept** on the PC. Paused means a black picture is
-sent instead of the screen, and the phone cannot undo a pause set on the PC. The
-picture is **not encrypted**, so use it only on networks you trust. There is no
+The picture is encrypted. A new phone needs **Accept** on the PC: the PC and the
+phone show six digits, and you accept only if they are the same. After that the
+two know each other and connect without asking; **Forget** in the PC window
+removes a phone. Paused means a black picture is
+sent instead of the screen, and the phone cannot undo a pause set on the PC. There is no
 sound and no remote control.
+
+## Updating from 1.0
+Update both the phone and the PC app: the link is encrypted now, and old and new
+do not talk to each other.
 
 ## Updating from 0.1
 Update both the phone and the PC app: 1.0 uses a new protocol.

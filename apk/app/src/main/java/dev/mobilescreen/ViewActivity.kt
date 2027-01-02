@@ -26,6 +26,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import dev.pmb.Link
+import dev.pmb.PhoneTrust
 import dev.pmb.Ui
 import dev.pmb.Wire
 import java.io.IOException
@@ -257,7 +258,9 @@ class ViewActivity : Activity() {
         var opened: Link? = null
         try {
             // The PC repeats its picture every second, so a silent link is dead.
-            val link = Link.tcp(current, host, ShareService.PORT, ShareService.APP, ShareService.VIEW_PC, 10_000)
+            val link = Link.tcp(
+                current, host, ShareService.PORT, ShareService.APP, ShareService.VIEW_PC, 10_000, PhoneTrust(this),
+            )
             opened = link
             runOnUiThread {
                 if (socket === current) {
