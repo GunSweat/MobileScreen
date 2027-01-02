@@ -254,7 +254,7 @@ impl Window {
                 };
                 ui::card(ui, |ui| {
                     ui::title(ui, &format!("{} {wish}", request.name));
-                    ui::code(ui, &request.code);
+                    ui::code(ui, request);
                     ui.horizontal(|ui| {
                         if ui::primary(ui, "Accept") {
                             request.answer(true);
